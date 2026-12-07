@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRankTheme } from "../../context/RankThemeContext";
-import { GarlandBauble } from "./GarlandBauble";
-import { MOTION, loadMotion, saveMotion } from "./motionSetting";
+import { PullCord } from "./PullCord";
+import {
+  AUTO_COLOR,
+  MOTION,
+  loadMotion,
+  loadSnowColor,
+  saveMotion,
+  saveSnowColor,
+} from "./motionSetting";
 import "./AsciiBackground.css";
 
 // Сетка символов
@@ -14,10 +21,13 @@ const AREA_PER_FLAKE = 2600;
 const MIN_FLAKES = 30;
 const MAX_FLAKES = 220;
 
-// Сугробы: максимальная высота в строках и скорость таяния
-const MAX_DRIFT_ROWS = 9;
-const DRIFT_MELT_FACTOR = 0.9998;
-const DRIFT_MELT_STEP = 0.0002;
+// Сугробы: максимальная высота в строках, прирост от одной снежинки и скорость таяния
+const MAX_DRIFT_ROWS = 14;
+const DRIFT_GROWTH = 0.3;
+const DRIFT_MELT_FACTOR = 0.99994;
+const DRIFT_MELT_STEP = 0.00008;
+// Доля предела у границы контента: у края экрана сугроб в полную высоту
+const DRIFT_NEAR_CONTENT = 0.15;
 
 // Гирлянда: ширина одного провиса, его глубина и отступ от верха
 const GARLAND_SPAN = 70;
@@ -108,7 +118,7 @@ function drawGarland(ctx, x0, x1, t, rgb, animated) {
     ctx.fillText(u < 0.06 ? "+" : "~", snapX(x), snapY(garlandY(x, x0, span)));
   }
 
-  // Лампочки на четверти и трёх четвертях каждого провиса (середина — место для игрушки)
+  // Лампочки на четверти и трёх четвертях каждого провиса
   const colors = [rgb, WHITE_RGB, AMBER_RGB];
   const count = Math.round((x1 - x0) / span);
   let idx = 0;
@@ -137,11 +147,13 @@ function drawGarland(ctx, x0, x1, t, rgb, animated) {
 export function AsciiBackground() {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
-  const baubleRef = useRef(null);
+  const cordRef = useRef(null);
   const { rankColor } = useRankTheme();
   const rankColorRef = useRef(rankColor);
   const [motion, setMotion] = useState(loadMotion);
   const motionRef = useRef(motion);
+  const [snowColor, setSnowColor] = useState(loadSnowColor);
+  const snowColorRef = useRef(snowColor);
 
   useEffect(() => {
     rankColorRef.current = rankColor;
@@ -151,9 +163,18 @@ export function AsciiBackground() {
     motionRef.current = motion;
   }, [motion]);
 
+  useEffect(() => {
+    snowColorRef.current = snowColor;
+  }, [snowColor]);
+
   const changeMotion = (value) => {
     setMotion(value);
     saveMotion(value);
+  };
+
+  const changeSnowColor = (value) => {
+    setSnowColor(value);
+    saveSnowColor(value);
   };
 
   useEffect(() => {
@@ -169,7 +190,7 @@ export function AsciiBackground() {
     let t = 0;
     let frame = 0;
     let lastMotion = null;
-    let lastBaubleKey = "";
+    let lastCordKey = "";
 
     const mouse = { x: -1000, y: -1000, hasMouse: false };
     let isMouseDown = false;
@@ -180,6 +201,7 @@ export function AsciiBackground() {
     const rightBounds = [1500, 1900];
     let flakes = [];
     let heights = [];
+    let driftHills = [];
 
     const rootEl = document.getElementById("root");
 
@@ -191,6 +213,25 @@ export function AsciiBackground() {
         safeRight: rootRect ? rootRect.right + 12 : width * 0.8,
       };
     };
+
+    // Склон сугроба: 1 у края экрана, DRIFT_NEAR_CONTENT у контента сайта
+    const edgeFactor = (x) => {
+      let u; // 0 — край экрана, 1 — граница контента
+      if (x <= leftBounds[1]) {
+        u = leftBounds[1] > 0 ? x / leftBounds[1] : 1;
+      } else if (x >= rightBounds[0]) {
+        const gutter = width - rightBounds[0];
+        u = gutter > 0 ? (width - x) / gutter : 1;
+      } else {
+        return 0;
+      }
+      u = Math.min(Math.max(u, 0), 1);
+      return 1 - (1 - DRIFT_NEAR_CONTENT) * Math.pow(u, 1.3);
+    };
+
+    // Предел высоты колонки в строках
+    const driftCap = (i) =>
+      MAX_DRIFT_ROWS * (driftHills[i] ?? 1) * edgeFactor(i * CHAR_W);
 
     const resize = () => {
       width = window.innerWidth;
@@ -220,12 +261,21 @@ export function AsciiBackground() {
         createFlake(leftBounds, rightBounds, height, true),
       );
 
-      // Небольшие стартовые сугробы, чтобы фон не начинался с пустого низа
-      heights = Array.from(
-        { length: Math.ceil(width / CHAR_W) + 1 },
-        (_, i) => 1.5 + Math.sin(i * 0.4) * 1.2 + Math.random(),
+      // Небольшие холмы поверх общего склона (85–100% предела),
+      // чтобы выросший сугроб не был идеально ровным
+      const columns = Math.ceil(width / CHAR_W) + 1;
+      const hillPhase = Math.random() * Math.PI * 2;
+      driftHills = Array.from(
+        { length: columns },
+        (_, i) => 0.925 + 0.075 * Math.sin(i * 0.12 + hillPhase),
       );
-      lastBaubleKey = "";
+
+      // Стартовые сугробы, чтобы фон не начинался с пустого низа
+      heights = Array.from(
+        { length: columns },
+        (_, i) => driftCap(i) * (0.35 + Math.random() * 0.1),
+      );
+      lastCordKey = "";
     };
 
     // Снег падает в сугроб: колонка растёт, соседние чуть меньше
@@ -235,15 +285,15 @@ export function AsciiBackground() {
         const i = center + k;
         if (heights[i] == null || inSafe(i * CHAR_W)) continue;
         heights[i] = Math.min(
-          MAX_DRIFT_ROWS,
-          heights[i] + amount * (k ? 0.25 : 1) * 0.12,
+          driftCap(i),
+          heights[i] + amount * (k ? 0.25 : 1) * DRIFT_GROWTH,
         );
       }
     };
 
-    // Игрушка висит в середине центрального провиса правой гирлянды
-    const placeBauble = () => {
-      const el = baubleRef.current;
+    // Шнурок свисает с правой гирлянды ближе к краю экрана
+    const placeCord = () => {
+      const el = cordRef.current;
       if (!el) return;
       const x0 = rightBounds[0] + 4;
       const x1 = width - 4;
@@ -251,14 +301,13 @@ export function AsciiBackground() {
       let bx = 0;
       let by = 0;
       if (x1 - x0 >= MIN_GUTTER) {
-        const span = garlandSpan(x0, x1);
-        const count = Math.round((x1 - x0) / span);
-        bx = Math.round(x0 + span * (Math.floor(count / 2) + 0.5));
-        by = snapY(garlandY(bx, x0, span)) + CHAR_H;
+        const gutter = width - rightBounds[0];
+        bx = Math.round(width - Math.max(24, gutter * 0.2));
+        by = snapY(garlandY(bx, x0, garlandSpan(x0, x1))) + 8;
         key = `${bx},${by}`;
       }
-      if (key === lastBaubleKey) return;
-      lastBaubleKey = key;
+      if (key === lastCordKey) return;
+      lastCordKey = key;
       el.dataset.placed = "true";
       if (key === "corner") {
         el.dataset.corner = "true";
@@ -311,7 +360,7 @@ export function AsciiBackground() {
       const isInteractive = Boolean(
         e.target?.closest &&
         e.target.closest(
-          "input, textarea, button, a, select, [role='button'], .garlandBauble",
+          "input, textarea, button, a, select, [role='button'], .pullCord",
         ),
       );
 
@@ -371,8 +420,14 @@ export function AsciiBackground() {
       if (!isVisible) return;
       frame++;
 
-      // Плавная интерполяция к цвету ранга SoloQ игрока (либо к голубому по умолчанию)
-      const targetRgb = hexToRgb(rankColorRef.current || DEFAULT_BLUE_HEX);
+      // Плавная интерполяция к выбранному цвету снега, а в режиме «авто» —
+      // к цвету ранга SoloQ игрока (либо к голубому по умолчанию)
+      const chosenColor = snowColorRef.current;
+      const targetRgb = hexToRgb(
+        chosenColor !== AUTO_COLOR
+          ? chosenColor
+          : rankColorRef.current || DEFAULT_BLUE_HEX,
+      );
       currentRgb.r += (targetRgb.r - currentRgb.r) * 0.04;
       currentRgb.g += (targetRgb.g - currentRgb.g) * 0.04;
       currentRgb.b += (targetRgb.b - currentRgb.b) * 0.04;
@@ -382,7 +437,7 @@ export function AsciiBackground() {
         "--rank-dot-color",
         `rgba(${rgb}, 0.20)`,
       );
-      baubleRef.current?.style.setProperty("--bauble-color", `rgb(${rgb})`);
+      cordRef.current?.style.setProperty("--cord-color", `rgb(${rgb})`);
 
       // Актуальные границы контента сайта
       const { rootRect, safeLeft, safeRight } = getSafeZone();
@@ -391,7 +446,7 @@ export function AsciiBackground() {
       const inSafe = (x) =>
         Boolean(rootRect) && x >= safeLeft && x <= safeRight;
 
-      placeBauble();
+      placeCord();
 
       const mode = motionRef.current;
       const motionChanged = mode !== lastMotion;
@@ -482,14 +537,18 @@ export function AsciiBackground() {
         const x = i * CHAR_W;
         if (inSafe(x)) continue;
 
-        const left = heights[i - 1] ?? heights[i];
-        const right = heights[i + 1] ?? heights[i];
+        // Колонки под контентом считаем пустыми, чтобы сугроб спускался к интерфейсу
+        const left = inSafe(x - CHAR_W) ? 0 : (heights[i - 1] ?? heights[i]);
+        const right = inSafe(x + CHAR_W) ? 0 : (heights[i + 1] ?? heights[i]);
         heights[i] = Math.max(
           0,
           heights[i] * DRIFT_MELT_FACTOR -
             DRIFT_MELT_STEP +
             (left + right - 2 * heights[i]) * 0.02,
         );
+        // Выше предела (например, контент стал шире) — плавно оседает
+        const cap = driftCap(i);
+        if (heights[i] > cap) heights[i] -= (heights[i] - cap) * 0.02;
         if (
           !calm &&
           mouse.hasMouse &&
@@ -558,10 +617,12 @@ export function AsciiBackground() {
         <div className="asciiStaticDotGrid" />
         <canvas ref={canvasRef} className="asciiBackgroundCanvas" />
       </div>
-      <GarlandBauble
-        anchorRef={baubleRef}
+      <PullCord
+        anchorRef={cordRef}
         motion={motion}
-        onChange={changeMotion}
+        onMotionChange={changeMotion}
+        snowColor={snowColor}
+        onSnowColorChange={changeSnowColor}
       />
     </>,
     document.body,

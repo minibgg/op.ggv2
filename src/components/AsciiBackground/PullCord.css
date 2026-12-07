@@ -1,0 +1,352 @@
+/* Шнурок-выключатель анимации фона на правой гирлянде */
+.pullCord {
+  --cord-color: #4aa8f8;
+  --cord-rest: 55px;
+  --cord-silver: #e2e8f1;
+
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  justify-items: center;
+  transform: translateX(-50%);
+  transform-origin: top center;
+  visibility: hidden;
+  opacity: 0.72;
+  transition: opacity 0.25s;
+  font-family: var(--mono);
+}
+
+.pullCord[data-placed] {
+  visibility: visible;
+}
+
+/* Полей нет — шнурок свисает с верхнего края в правом углу */
+.pullCord[data-corner] {
+  left: auto;
+  top: 0;
+  right: 16px;
+  transform: none;
+  --cord-rest: 28px;
+}
+
+/* В покое светлый и спокойный, при наведении/фокусе/натяжении — цвет снега и свечение */
+.pullCord:hover,
+.pullCord:focus-within,
+.pullCord.isDragging,
+.pullCord.isOpen {
+  opacity: 1;
+}
+
+.pullCord.isSwinging {
+  animation: pullCordSwing 1.6s ease-out;
+}
+
+/* Сам шнурок: пунктирная нить, вытягивается при натяжении */
+.pullCordRope {
+  width: 2px;
+  height: calc(var(--cord-rest) + var(--pull, 0px));
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(226, 232, 241, 0.42) 0 4px,
+    transparent 4px 6px
+  );
+}
+
+.pullCordRope.isSpringing {
+  transition: height 0.55s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+
+.pullCordHandle {
+  margin-top: -2px;
+  padding: 0 8px 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: 0.8;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pullCordHandle:active {
+  cursor: grabbing;
+}
+
+.pullCordHandle:focus-visible,
+.pullCordTag:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.pullCordRing {
+  display: inline-block;
+  font-size: 18px;
+  color: var(--cord-silver);
+  transition:
+    color 0.25s,
+    text-shadow 0.25s,
+    opacity 0.3s;
+}
+
+.pullCord:hover .pullCordRing,
+.pullCord:focus-within .pullCordRing,
+.pullCord.isDragging .pullCordRing,
+.pullCord.isOpen .pullCordRing {
+  color: var(--cord-color);
+  text-shadow: 0 0 8px var(--cord-color);
+}
+
+.pullCordRing.isOff {
+  opacity: 0.5;
+}
+
+.pullCordRing.isRinging {
+  animation: pullCordRing 0.6s ease-out;
+}
+
+/* Шкала режимов слева от шнурка, видна только при натяжении */
+.pullCordScale {
+  position: absolute;
+  top: calc(var(--cord-rest) + 22px);
+  right: calc(50% + 14px);
+  display: grid;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+  font-size: 10px;
+  color: var(--text);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pullCordScale span {
+  height: 30px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.pullCordScale span.isActive {
+  color: var(--text-h);
+  text-shadow: 0 0 6px var(--cord-color);
+}
+
+.pullCordScale.isShown {
+  opacity: 1;
+}
+
+/* Ярлычок с текущим режимом: появляется при наведении, не меняет ширину шнурка */
+.pullCordTag {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translate(-50%, -3px);
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  padding: 2px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(21, 27, 34, 0.85);
+  color: var(--text);
+  font: 10px var(--mono);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pullCord:hover .pullCordTag,
+.pullCord:focus-within .pullCordTag,
+.pullCord.isOpen .pullCordTag {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.pullCordTag:hover,
+.pullCordTag[aria-expanded="true"] {
+  border-color: var(--cord-color);
+  color: var(--text-h);
+}
+
+.pullCordPips {
+  color: var(--cord-color);
+  letter-spacing: 1px;
+}
+
+/* Меню: всплывает поверх, не меняя ширину шнурка */
+.pullCordPopover {
+  position: absolute;
+  top: calc(100% + 30px);
+  right: -10px;
+  width: 232px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--code-bg);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font: 12px/1.4 var(--sans);
+}
+
+.pullCordTitle,
+.pullCordText,
+.pullCordLabel,
+.pullCordNote {
+  margin: 0;
+}
+
+.pullCordTitle {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.pullCordLabel {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text-h);
+}
+
+.pullCordNote {
+  opacity: 0.6;
+}
+
+.pullCordSeg {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.pullCordSeg button {
+  flex: 1;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 12px var(--mono);
+  cursor: pointer;
+}
+
+.pullCordSeg button + button {
+  border-left: 1px solid var(--border);
+}
+
+.pullCordSeg button[aria-checked="true"] {
+  color: var(--text-h);
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 -2px 0 var(--cord-color);
+}
+
+.pullCordSeg button:focus-visible,
+.pullCordSwatch:focus-visible,
+.pullCordSwatch.isCustom:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pullCordSwatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.pullCordSwatch {
+  position: relative;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+.pullCordSwatch[aria-pressed="true"],
+.pullCordSwatch.isSelected {
+  box-shadow:
+    0 0 0 2px var(--code-bg),
+    0 0 0 3px var(--text-h);
+}
+
+.pullCordSwatch.isAuto {
+  width: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  border-color: var(--cord-color);
+  background: transparent;
+  color: var(--text-h);
+  font: 10px var(--mono);
+}
+
+.pullCordSwatch.isCustom {
+  display: inline-block;
+  background: conic-gradient(
+    #ff5f5f,
+    #ffd27a,
+    #7ef0c0,
+    #9fd8ff,
+    #b99cff,
+    #ff8fc8,
+    #ff5f5f
+  );
+}
+
+.pullCordSwatch.isCustom.isSelected {
+  background: var(--swatch);
+}
+
+.pullCordSwatch.isCustom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+@keyframes pullCordSwing {
+  0% {
+    transform: translateX(-50%) rotate(0);
+  }
+  15% {
+    transform: translateX(-50%) rotate(7deg);
+  }
+  35% {
+    transform: translateX(-50%) rotate(-5deg);
+  }
+  55% {
+    transform: translateX(-50%) rotate(3deg);
+  }
+  75% {
+    transform: translateX(-50%) rotate(-1.5deg);
+  }
+  100% {
+    transform: translateX(-50%) rotate(0);
+  }
+}
+
+@keyframes pullCordRing {
+  30% {
+    transform: scale(1.35);
+    text-shadow:
+      0 0 18px var(--cord-color),
+      0 0 4px #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pullCord.isSwinging,
+  .pullCordRing.isRinging {
+    animation: none;
+  }
+}
+
+.pullCord[data-corner].isSwinging {
+  animation: none;
+}
