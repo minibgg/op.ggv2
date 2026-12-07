@@ -47,6 +47,7 @@ Profile and live game loads show `LoadStatus` (`src/components/LoadStatus`) abov
 
 ### Other
 - The `/api` → `raw.communitydragon.org` proxy in `vite.config.js` isn't used by any current source. Never set `VITE_API_URL` to empty or relative, or `/api/riot/...` calls would be sent to CommunityDragon in dev.
+- `AsciiBackground` draws ASCII snow, drifts and a garland in the side gutters only (never under `#root`), tinted with the rank color. Holding the mouse in a gutter spins a vortex. The ornament on the right garland (`GarlandBauble`, in the bottom-right corner when the gutter is too narrow) sets the background motion: Off / Calm / Blizzard, stored as `lol_bg_motion` in `localStorage` (`motionSetting.js`). Without a saved value, `prefers-reduced-motion` defaults it to Calm.
 - `src/context/RankThemeContext.jsx` holds the rank-derived accent color (`useRankTheme`) set by the profile and live game pages and consumed by the background/frames.
 - `#root` has a global `min-width: 1126px` and `.appShell` 50px padding, so pages are desktop-only by default. The live game page is the exception: `LiveGamePage.css` lifts both via `:has(.liveGamePage)` for its phone layout.
 - The UI is in English (code comments and README stay Russian). Domain terms (Live Game, Searched player…) are in `GLOSSARY.md`.
