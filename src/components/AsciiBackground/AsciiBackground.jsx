@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useRankTheme } from "../../context/RankThemeContext";
 import { PullCord } from "./PullCord";
 import {
-  AUTO_COLOR,
+  SNOW_COLOR,
   MOTION,
   loadMotion,
   loadSnowColor,
@@ -44,9 +44,23 @@ const VORTEX_FLING = 7;
 
 const AMBER_RGB = "242, 166, 90";
 const WHITE_RGB = "245, 250, 255";
+const WHITE_HEX = "#ffffff";
 
-// Цвет по умолчанию, если ранга нет — небесно-голубой (#4aa8f8)
+// Цвет по умолчанию, если ранга нет — небесно-голубой (#4aa8f8).
+// Тема может переопределить его через --snow-default (зимой — белый)
 const DEFAULT_BLUE_HEX = "#4aa8f8";
+
+// Цвета фона, которые задаёт тема (index.css): снег без ранга, тёплая лампочка гирлянды
+// и красить ли снег в цвет ранга в режиме auto
+function readThemeColors() {
+  const style = getComputedStyle(document.documentElement);
+  const value = (name) => style.getPropertyValue(name).trim();
+  return {
+    snowDefault: value("--snow-default") || DEFAULT_BLUE_HEX,
+    garlandWarm: value("--garland-warm") || AMBER_RGB,
+    followsRank: value("--snow-follows-rank") !== "0",
+  };
+}
 const DEFAULT_BLUE_RGB = { r: 74, g: 168, b: 248 };
 
 function hexToRgb(hex) {
@@ -107,7 +121,7 @@ function garlandY(x, x0, span) {
 const snapX = (x) => Math.round(x / CHAR_W) * CHAR_W;
 const snapY = (y) => Math.round(y / CHAR_H) * CHAR_H;
 
-function drawGarland(ctx, x0, x1, t, rgb, animated) {
+function drawGarland(ctx, x0, x1, t, rgb, animated, warmRgb = AMBER_RGB) {
   if (x1 - x0 < MIN_GUTTER) return;
   const span = garlandSpan(x0, x1);
 
@@ -119,7 +133,7 @@ function drawGarland(ctx, x0, x1, t, rgb, animated) {
   }
 
   // Лампочки на четверти и трёх четвертях каждого провиса
-  const colors = [rgb, WHITE_RGB, AMBER_RGB];
+  const colors = [rgb, WHITE_RGB, warmRgb];
   const count = Math.round((x1 - x0) / span);
   let idx = 0;
   for (let k = 0; k < count; k++) {
@@ -152,7 +166,12 @@ export function AsciiBackground() {
   const rankColorRef = useRef(rankColor);
   const [motion, setMotion] = useState(loadMotion);
   const motionRef = useRef(motion);
-  const [snowColor, setSnowColor] = useState(loadSnowColor);
+  // Сохранённый выбор цвета снега (white / rank) или null — тогда решает тема:
+  // зимой белый, иначе цвет ранга
+  const [savedSnowColor, setSavedSnowColor] = useState(loadSnowColor);
+  const [themeFollowsRank] = useState(() => readThemeColors().followsRank);
+  const snowColor =
+    savedSnowColor ?? (themeFollowsRank ? SNOW_COLOR.RANK : SNOW_COLOR.WHITE);
   const snowColorRef = useRef(snowColor);
 
   useEffect(() => {
@@ -173,7 +192,7 @@ export function AsciiBackground() {
   };
 
   const changeSnowColor = (value) => {
-    setSnowColor(value);
+    setSavedSnowColor(value);
     saveSnowColor(value);
   };
 
@@ -195,7 +214,17 @@ export function AsciiBackground() {
     const mouse = { x: -1000, y: -1000, hasMouse: false };
     let isMouseDown = false;
 
-    const currentRgb = hexToRgb(rankColorRef.current || DEFAULT_BLUE_HEX);
+    let themeColors = readThemeColors();
+    // Белый снег, цвет ранга SoloQ игрока (без ранга — цвет темы по умолчанию)
+    // или выбранный в меню цвет (#rrggbb)
+    const snowTarget = () => {
+      const choice = snowColorRef.current;
+      if (choice === SNOW_COLOR.RANK) {
+        return rankColorRef.current || themeColors.snowDefault;
+      }
+      return choice === SNOW_COLOR.WHITE ? WHITE_HEX : choice;
+    };
+    const currentRgb = hexToRgb(snowTarget());
 
     const leftBounds = [0, 300];
     const rightBounds = [1500, 1900];
@@ -419,15 +448,10 @@ export function AsciiBackground() {
       animationFrameId = requestAnimationFrame(render);
       if (!isVisible) return;
       frame++;
+      if (frame % 60 === 0) themeColors = readThemeColors();
 
-      // Плавная интерполяция к выбранному цвету снега, а в режиме «авто» —
-      // к цвету ранга SoloQ игрока (либо к голубому по умолчанию)
-      const chosenColor = snowColorRef.current;
-      const targetRgb = hexToRgb(
-        chosenColor !== AUTO_COLOR
-          ? chosenColor
-          : rankColorRef.current || DEFAULT_BLUE_HEX,
-      );
+      // Плавная интерполяция к выбранному цвету снега
+      const targetRgb = hexToRgb(snowTarget());
       currentRgb.r += (targetRgb.r - currentRgb.r) * 0.04;
       currentRgb.g += (targetRgb.g - currentRgb.g) * 0.04;
       currentRgb.b += (targetRgb.b - currentRgb.b) * 0.04;
@@ -435,7 +459,8 @@ export function AsciiBackground() {
 
       containerRef.current?.style.setProperty(
         "--rank-dot-color",
-        `rgba(${rgb}, 0.20)`,
+        // Белая сетка точек бледнее цветной, иначе она слишком яркая
+        `rgba(${rgb}, ${snowColorRef.current === SNOW_COLOR.WHITE ? 0.13 : 0.2})`,
       );
       cordRef.current?.style.setProperty("--cord-color", `rgb(${rgb})`);
 
@@ -456,8 +481,24 @@ export function AsciiBackground() {
       if (mode === MOTION.OFF) {
         if (motionChanged || frame % 30 === 0) {
           ctx.clearRect(0, 0, width, height);
-          drawGarland(ctx, 4, leftBounds[1] - 4, 0, rgb, false);
-          drawGarland(ctx, rightBounds[0] + 4, width - 4, 0, rgb, false);
+          drawGarland(
+            ctx,
+            4,
+            leftBounds[1] - 4,
+            0,
+            rgb,
+            false,
+            themeColors.garlandWarm,
+          );
+          drawGarland(
+            ctx,
+            rightBounds[0] + 4,
+            width - 4,
+            0,
+            rgb,
+            false,
+            themeColors.garlandWarm,
+          );
         }
         return;
       }
@@ -563,8 +604,7 @@ export function AsciiBackground() {
         const full = Math.floor(h);
         for (let k = 0; k < full; k++) {
           const isTop = k === full - 1;
-          const char =
-            isTop && h - full < 0.3 ? "o" : k > full - 3 ? "8" : "@";
+          const char = isTop && h - full < 0.3 ? "o" : k > full - 3 ? "8" : "@";
           const alpha = 0.35 + (k / MAX_DRIFT_ROWS) * 0.25 + (isTop ? 0.3 : 0);
           ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
           ctx.fillText(char, x, (base - k) * CHAR_H);
@@ -581,8 +621,24 @@ export function AsciiBackground() {
       }
 
       // Гирлянды в обоих полях
-      drawGarland(ctx, 4, leftBounds[1] - 4, t, rgb, !calm);
-      drawGarland(ctx, rightBounds[0] + 4, width - 4, t, rgb, !calm);
+      drawGarland(
+        ctx,
+        4,
+        leftBounds[1] - 4,
+        t,
+        rgb,
+        !calm,
+        themeColors.garlandWarm,
+      );
+      drawGarland(
+        ctx,
+        rightBounds[0] + 4,
+        width - 4,
+        t,
+        rgb,
+        !calm,
+        themeColors.garlandWarm,
+      );
     };
 
     render();
@@ -622,6 +678,7 @@ export function AsciiBackground() {
         motion={motion}
         onMotionChange={changeMotion}
         snowColor={snowColor}
+        rankColor={rankColor}
         onSnowColorChange={changeSnowColor}
       />
     </>,

@@ -2,7 +2,7 @@
    инлайном); без ранга строка подсвечивается стандартным оранжевым */
 .liveGamePage {
   --target-color: var(--accent);
-  --target-bg: rgba(242, 166, 90, 0.15);
+  --target-bg: var(--accent-bg-strong);
   --target-shadow: var(--accent-shadow);
 
   max-width: 1080px;
@@ -233,7 +233,7 @@
 
 .livePlayerRow.linked:hover {
   border-color: var(--accent);
-  background: rgba(242, 166, 90, 0.12);
+  background: var(--accent-bg);
   box-shadow: 0 0 10px var(--accent-shadow);
   transform: translateX(4px);
 }

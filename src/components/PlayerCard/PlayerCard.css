@@ -24,7 +24,7 @@
   transform: translateX(4px);
   border-color: var(--accent);
   box-shadow: 0 0 10px var(--accent-shadow);
-  background: rgba(242, 166, 90, 0.12);
+  background: var(--accent-bg);
 }
 
 /* Карточка с открытой подсказкой (руна, предмет, заклинание) — над соседними,
@@ -72,7 +72,7 @@
 /* Searched player в раскрытом матче */
 .playerMatchCard.searched {
   border-color: var(--accent);
-  background: rgba(242, 166, 90, 0.1);
+  background: var(--accent-bg-soft);
 }
 
 .playerCardHeroBlock {

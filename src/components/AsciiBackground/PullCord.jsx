@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { RankColor } from "../../service";
-import { AUTO_COLOR, MOTION } from "./motionSetting";
+import { MOTION, SNOW_COLOR } from "./motionSetting";
 import "./PullCord.css";
 
 const MODES = [
@@ -17,6 +17,15 @@ const MODES = [
   },
 ];
 
+const SNOW_COLORS = [
+  { value: SNOW_COLOR.WHITE, label: "White" },
+  { value: SNOW_COLOR.RANK, label: "Rank color" },
+];
+
+// Без открытого профиля у ранга нет цвета — показываем нейтральный серый
+const NO_RANK_DOT = "#8d929b";
+
+// Остальные цвета: цвета рангов по порядку от Iron до Challenger и свой цвет
 const RANK_SWATCHES = [
   "IRON",
   "BRONZE",
@@ -67,6 +76,7 @@ export function PullCord({
   motion,
   onMotionChange,
   snowColor,
+  rankColor,
   onSnowColorChange,
 }) {
   const [open, setOpen] = useState(false);
@@ -95,7 +105,7 @@ export function PullCord({
 
   const current = MODES.find((m) => m.value === motion) ?? MODES[2];
   const isCustomColor =
-    snowColor !== AUTO_COLOR &&
+    snowColor.startsWith("#") &&
     !RANK_SWATCHES.some((s) => s.hex === snowColor);
   const activeZone = dragging ? zoneFor(pull) : null;
 
@@ -162,11 +172,7 @@ export function PullCord({
     }
   };
 
-  const className = [
-    "pullCord",
-    dragging && "isDragging",
-    open && "isOpen",
-  ]
+  const className = ["pullCord", dragging && "isDragging", open && "isOpen"]
     .filter(Boolean)
     .join(" ");
 
@@ -216,10 +222,7 @@ export function PullCord({
         aria-hidden="true"
       >
         {[MOTION.FULL, MOTION.CALM, MOTION.OFF].map((value) => (
-          <span
-            key={value}
-            className={activeZone === value ? "isActive" : ""}
-          >
+          <span key={value} className={activeZone === value ? "isActive" : ""}>
             {MODES[value].label.toLowerCase()} —
           </span>
         ))}
@@ -263,16 +266,39 @@ export function PullCord({
           <p className="pullCordText">{current.text}</p>
 
           <p className="pullCordLabel">Snow color</p>
-          <div className="pullCordSwatches">
-            <button
-              type="button"
-              className="pullCordSwatch isAuto"
-              aria-pressed={snowColor === AUTO_COLOR}
-              title="Rank of the opened profile"
-              onClick={() => onSnowColorChange(AUTO_COLOR)}
-            >
-              auto
-            </button>
+          <div
+            className="pullCordSeg"
+            role="radiogroup"
+            aria-label="Snow color"
+          >
+            {SNOW_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                role="radio"
+                aria-checked={snowColor === c.value}
+                onClick={() => onSnowColorChange(c.value)}
+              >
+                <span
+                  className="pullCordDot"
+                  style={{
+                    "--dot":
+                      c.value === SNOW_COLOR.WHITE
+                        ? "#ffffff"
+                        : rankColor || NO_RANK_DOT,
+                  }}
+                  aria-hidden="true"
+                />
+                {c.label}
+              </button>
+            ))}
+          </div>
+          {snowColor === SNOW_COLOR.RANK && !rankColor && (
+            <p className="pullCordText">
+              Open a ranked profile to see its color.
+            </p>
+          )}
+          <div className="pullCordSwatches" aria-label="Other snow colors">
             {RANK_SWATCHES.map((s) => (
               <button
                 key={s.tier}

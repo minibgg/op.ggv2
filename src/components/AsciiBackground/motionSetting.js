@@ -1,8 +1,8 @@
 // Настройки фона: режим анимации (выкл / тихо / метель) и цвет снега. Хранятся в localStorage.
 export const MOTION = { OFF: 0, CALM: 1, FULL: 2 };
 
-// "auto" — цвет ранга открытого профиля, иначе hex вида #rrggbb
-export const AUTO_COLOR = "auto";
+// Цвет снега: белый, цвет ранга открытого профиля или конкретный цвет (#rrggbb)
+export const SNOW_COLOR = { WHITE: "white", RANK: "rank" };
 
 const MOTION_KEY = "lol_bg_motion";
 const COLOR_KEY = "lol_bg_color";
@@ -40,9 +40,11 @@ export function saveMotion(value) {
   writeStorage(MOTION_KEY, String(value));
 }
 
+// null — выбора нет, цвет по умолчанию задаёт тема
 export function loadSnowColor() {
   const raw = readStorage(COLOR_KEY);
-  return raw && HEX_RE.test(raw) ? raw.toLowerCase() : AUTO_COLOR;
+  if (Object.values(SNOW_COLOR).includes(raw)) return raw;
+  return raw && HEX_RE.test(raw) ? raw.toLowerCase() : null;
 }
 
 export function saveSnowColor(value) {

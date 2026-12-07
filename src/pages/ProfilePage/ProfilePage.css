@@ -225,7 +225,7 @@
 }
 .pinBtn.pinned {
   border-color: var(--accent);
-  background: rgba(242, 166, 90, 0.15);
+  background: var(--accent-bg-strong);
   box-shadow: 0 0 8px var(--accent-shadow);
 }
 .appShell {

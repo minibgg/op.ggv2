@@ -6,12 +6,19 @@
   --code-bg: #18202a;
   --accent: #f2a65a;
   --accent-bg: rgba(242, 166, 90, 0.12);
+  --accent-bg-soft: rgba(242, 166, 90, 0.1);
+  --accent-bg-strong: rgba(242, 166, 90, 0.15);
   --accent-border: rgba(242, 166, 90, 0.38);
   --social-bg: rgba(24, 32, 42, 0.72);
   --page-glow-a: rgba(242, 166, 90, 0.12);
   --page-glow-b: rgba(106, 168, 150, 0.12);
   --accent-shadow: rgba(242, 166, 90, 0.2);
   --accent-shadow-soft: rgba(242, 166, 90, 0.08);
+  /* Фон (AsciiBackground): цвет снега без ранга, тёплая лампочка гирлянды,
+     красить ли снег в цвет ранга в режиме auto */
+  --snow-default: #4aa8f8;
+  --garland-warm: 242, 166, 90;
+  --snow-follows-rank: 1;
   --win-accent: #22c55e;
   --win-shadow: rgba(34, 197, 94, 0.35);
   --lose-accent: #ef4444;
@@ -38,6 +45,22 @@
   @media (max-width: 1024px) {
     font-size: 16px;
   }
+}
+
+/* Зимняя тема: тот же тёмный сайт, но вместо оранжевого акцента и голубого фона — белый.
+   Включается атрибутом data-theme="winter" на <html> в index.html; после праздников его убрать. */
+:root[data-theme="winter"] {
+  --accent: #eef3fa;
+  --accent-bg: rgba(238, 243, 250, 0.08);
+  --accent-bg-soft: rgba(238, 243, 250, 0.07);
+  --accent-bg-strong: rgba(238, 243, 250, 0.1);
+  --accent-border: rgba(238, 243, 250, 0.32);
+  --page-glow-a: rgba(230, 240, 255, 0.08);
+  --accent-shadow: rgba(238, 243, 250, 0.16);
+  --accent-shadow-soft: rgba(238, 243, 250, 0.06);
+  --snow-default: #ffffff;
+  --garland-warm: 207, 224, 245;
+  --snow-follows-rank: 0;
 }
 .appShell {
   min-height: 100svh;
